@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mrunal Shah | SOC Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+  <style>
+    :root {
+      --bg: #02070d;
+      --panel: #06111e;
+      --neon: #00f0ff;
+      --neon-dim: rgba(0,240,255,0.12);
+      --alert: #ff003c;
+      --warning: #ffb000;
+      --success: #00ff41;
+      --panel-border: rgba(0,240,255,0.18);
+    }
+
+    *,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--neon);
+      font-family: 'Space Mono', monospace;
+      overflow-x: hidden;
+      overflow-y: hidden; /* Force scroll lock during boot */
+      cursor: none;
+      font-size: 14px;
+    }
+    h1,h2,h3,.display-font { font-family: 'Orbitron', sans-serif; }
+    html { scroll-behavior: auto; }
+
+    /* ==============================
+       ADVANCED CURSOR SYSTEM
+    ============================== */
+    #cursor-outer {
+      position: fixed; width: 40px; height: 40px; pointer-events: none; z-index: 99999;
+      transform: translate(-50%, -50%); transition: width 0.3s, height 0.3s, opacity 0.3s;
+    }
+    #cursor-outer svg { width: 100%; height: 100%; animation: rotateCursor 6s linear infinite; }
+    #cursor-dot {
+      position: fixed; width: 6px; height: 6px; background: var(--neon); border-radius: 50%;
+      pointer-events: none; z-index: 99999; transform: translate(-50%, -50%); transition: transform 0.05s;
+      box-shadow: 0 0 10px var(--neon), 0 0 20px var(--neon);
+    }
+    #cursor-coords {
+      position: fixed; top: 12px; left: 12px; font-size: 11px; color: rgba(0,240,255,0.6);
+      pointer-events: none; z-index: 99999; letter-spacing: 2px; font-family: 'Space Mono', monospace;
+    }
+
+    @keyframes rotateCursor { to { transform: rotate(360deg); } }
+
+    body.hovering #cursor-outer { width: 60px; height: 60px; }
+    body.hovering #cursor-dot { background: var(--alert); box-shadow: 0 0 10px var(--alert), 0 0 30px var(--alert); }
+    body.hovering #cursor-outer svg path { stroke: var(--alert); }
+
+    .cursor-ripple {
+      position: fixed; border: 1px solid var(--neon); border-radius: 50%; pointer-events: none; z-index: 99995;
+      transform: translate(-50%, -50%); animation: rippleOut 0.8s cubic-bezier(0.1,0.8,0.2,1) forwards;
+    }
+    .cursor-ripple-2 {
+      position: fixed; width: 4px; height: 4px; border-radius: 50%; pointer-events: none; z-index: 99995;
+      transform: translate(-50%, -50%); animation: particleBurst 0.6s ease-out forwards;
+    }
+    @keyframes rippleOut {
+      0%   { width: 0; height: 0; opacity: 1; border-width: 2px; }
+      50%  { opacity: 0.6; border-color: var(--neon); }
+      100% { width: 120px; height: 120px; opacity: 0; border-width: 0; }
+    }
+    @keyframes particleBurst {
+      0%   { opacity: 1; transform: translate(calc(-50% + var(--px)), calc(-50% + var(--py))); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--px) * 3), calc(-50% + var(--py) * 3)); }
+    }
+
+    .cursor-hex {
+      position: fixed; pointer-events: none; z-index: 99994; transform: translate(-50%, -50%);
+      animation: hexFade 0.5s ease-out forwards; font-family: 'Orbitron', sans-serif; font-size: 11px; color: var(--neon); opacity: 0.6;
+    }
+    @keyframes hexFade {
+      0%   { opacity: 0.8; transform: translate(-50%, -50%) scale(0.5); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(2.5); }
+    }
+
+    /* ==============================
+       BOOT SCREEN
+    ============================== */
+    #boot-screen {
+      position: fixed; inset: 0; background: #010306; z-index: 98000;
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 40px;
+    }
+    .boot-text {
+      font-family: 'Space Mono', monospace; color: var(--success); font-size: 14px; margin-bottom: 4px;
+      opacity: 0; transform: translateX(-10px); animation: bootLine 0.3s ease forwards;
+    }
+    @keyframes bootLine { to { opacity: 1; transform: translateX(0); } }
+    #boot-bar-track { width: 100%; height: 2px; background: rgba(0,255,65,0.15); margin-top: 16px; overflow: hidden; }
+    #boot-bar-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.4s ease; box-shadow: 0 0 8px var(--success); }
+
+    /* ==============================
+       GLOBAL BACKGROUND ELEMENTS
+    ============================== */
+    .cyber-grid {
+      position: fixed; inset: -100%; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,240,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,240,255,0.025) 1px, transparent 1px);
+      background-size: 40px 40px; transform: perspective(500px) rotateX(60deg) translateY(0); animation: gridMove 12s linear infinite;
+    }
+    @keyframes gridMove { 100% { transform: perspective(500px) rotateX(60deg) translateY(40px); } }
+
+    .crt-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 9990;
+      background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.2) 50%), linear-gradient(90deg, rgba(255,0,0,0.04), rgba(0,255,255,0.015), rgba(0,0,255,0.04));
+      background-size: 100% 2px, 3px 100%; opacity: 0.25;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,240,255,0.3); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--neon); }
+
+    #progress-bar {
+      position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--neon), transparent);
+      z-index: 9999; width: 0%; box-shadow: 0 0 12px var(--neon);
+    }
+
+    /* ==============================
+       SOC PANELS
+    ============================== */
+    .soc-panel {
+      background: var(--panel); border: 1px solid var(--panel-border); position: relative; overflow: hidden; opacity: 1; transition: border-color 0.4s, box-shadow 0.4s;
+    }
+    .soc-panel::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(0,240,255,0.03) 0%, transparent 60%); pointer-events: none; }
+    .soc-panel:hover { border-color: rgba(0,240,255,0.4); box-shadow: 0 0 30px rgba(0,240,255,0.06), inset 0 0 40px rgba(0,240,255,0.03); }
+    .soc-panel-header {
+      background: rgba(0,240,255,0.06); padding: 8px 12px; font-size: 11px; font-weight: bold; text-transform: uppercase;
+      letter-spacing: 2px; color: rgba(0,240,255,0.8); border-bottom: 1px solid var(--neon-dim); display: flex; justify-content: space-between; align-items: center;
+    }
+    .panel-scan { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+    .panel-scan::after {
+      content: ''; position: absolute; top: -100%; left: 0; right: 0; height: 40%;
+      background: linear-gradient(to bottom, transparent, rgba(0,240,255,0.04), transparent); animation: scanPanel 4s ease-in-out infinite;
+    }
+    @keyframes scanPanel { 0% { top: -40%; } 100% { top: 140%; } }
+
+    /* ==============================
+       RADAR
+    ============================== */
+    .radar-circle {
+      width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(0,240,255,0.15); position: relative; overflow: hidden;
+      background: radial-gradient(circle, rgba(0,240,255,0.05) 0%, transparent 70%);
+    }
+    .radar-ring { position: absolute; border: 1px solid rgba(0,240,255,0.08); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    .radar-sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 75%, rgba(0,240,255,0.5) 100%); animation: sweep 2.5s linear infinite; }
+    .radar-sweep::after { content: ''; position: absolute; top: 0; left: 50%; width: 2px; height: 50%; background: var(--neon); transform-origin: bottom center; box-shadow: 0 0 10px var(--neon); }
+    .radar-grid {
+      position: absolute; inset: 0; border-radius: 50%;
+      background-image: linear-gradient(rgba(0,240,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,240,255,0.06) 1px, transparent 1px);
+      background-size: 20px 20px; background-position: center;
+    }
+    @keyframes sweep { to { transform: rotate(360deg); } }
+    .radar-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; transform: translate(-50%, -50%); }
+    .radar-dot.alert { background: var(--alert); box-shadow: 0 0 10px var(--alert); animation: radarBlink 1.2s ease-in-out infinite; }
+    .radar-dot.warn  { background: var(--warning); box-shadow: 0 0 10px var(--warning); animation: radarBlink 0.8s ease-in-out infinite 0.3s; }
+    .radar-dot.ok    { background: var(--success); box-shadow: 0 0 8px var(--success); animation: radarBlink 2s ease-in-out infinite 0.6s; }
+    @keyframes radarBlink { 0%,100% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 50% { opacity: 0.3; transform: translate(-50%,-50%) scale(0.6); } }
+
+    /* ==============================
+       GLITCH TEXT
+    ============================== */
+    .glitch { position: relative; display: inline-block; }
+    .glitch::before,.glitch::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    .glitch::before { left: 2px; text-shadow: -2px 0 var(--alert); clip: rect(24px, 550px, 90px, 0); animation: glitch1 3.5s infinite linear alternate-reverse; }
+    .glitch::after { left: -2px; text-shadow: -2px 0 rgba(0,240,255,0.8); clip: rect(85px, 550px, 140px, 0); animation: glitch2 2.8s infinite linear alternate-reverse; }
+    @keyframes glitch1 { 0% { clip: rect(10px,9999px,44px,0); transform: skewX(0deg); } 20% { clip: rect(85px,9999px,59px,0); transform: skewX(-1deg); } 40% { clip: rect(40px,9999px,98px,0); transform: skewX(0.5deg); } 60% { clip: rect(63px,9999px,12px,0); transform: skewX(0deg); } 80% { clip: rect(96px,9999px,49px,0); transform: skewX(1deg); } 100%{ clip: rect(48px,9999px,23px,0); transform: skewX(0deg); } }
+    @keyframes glitch2 { 0% { clip: rect(65px,9999px,12px,0); } 25% { clip: rect(12px,9999px,88px,0); } 50% { clip: rect(99px,9999px,6px,0); } 75% { clip: rect(33px,9999px,77px,0); } 100%{ clip: rect(55px,9999px,44px,0); } }
+
+    /* ==============================
+       HEX GRID & NETWORK LINES
+    ============================== */
+    .hex-cluster-container { position: relative; width: 100%; max-width: 900px; margin: 0 auto; padding: 20px 0; }
+    .hex-cluster { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; position: relative; z-index: 5; }
+    
+    /* Background SVG Network */
+    .network-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; opacity: 0; transition: opacity 0.5s ease; }
+    .hex-cluster-container:hover .network-canvas { opacity: 1; }
+
+    @keyframes floatHex { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .hex-item { animation: floatHex 4s ease-in-out infinite; perspective: 1000px; }
+    .hex-item:nth-child(2n) { animation-delay: 0.8s; }
+    .hex-item:nth-child(3n) { animation-delay: 1.5s; }
+
+    .hex-outer {
+      clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%); width: 110px; height: 127px; background: rgba(0,240,255,0.15);
+      display: flex; align-items: center; justify-content: center; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      cursor: none; position: relative; transform-style: preserve-3d;
+    }
+    .hex-inner {
+      clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%); width: 106px; height: 122px; background: var(--panel);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; transition: all 0.4s ease; position: relative; z-index: 2;
+    }
+    .hex-icon { font-size: 2.2rem; color: rgba(0,240,255,0.5); transition: all 0.4s ease; margin-bottom: 6px; }
+    .hex-label { font-size: 11px; font-weight: bold; color: white; letter-spacing: 1px; opacity: 0; transform: translateY(15px); transition: all 0.4s ease; text-align: center; position: absolute; bottom: 22px; }
+    
+    .hex-outer:hover { transform: scale(1.15) translateY(-10px); background: var(--neon); z-index: 10; box-shadow: 0 0 25px rgba(0,240,255,0.4); }
+    .hex-outer:hover .hex-inner { background: #01181c; }
+    .hex-outer:hover .hex-icon { color: var(--neon); transform: translateY(-12px) scale(1.1); text-shadow: 0 0 15px var(--neon); }
+    .hex-outer:hover .hex-label { opacity: 1; transform: translateY(0); }
+    .hex-outer[data-color="alert"]:hover { background: var(--alert); box-shadow: 0 0 25px rgba(255,0,60,0.4); }
+    .hex-outer[data-color="alert"]:hover .hex-inner { background: #1c0105; }
+    .hex-outer[data-color="alert"]:hover .hex-icon { color: var(--alert); text-shadow: 0 0 15px var(--alert); }
+    .hex-outer[data-color="warning"]:hover { background: var(--warning); box-shadow: 0 0 25px rgba(255,176,0,0.4); }
+    .hex-outer[data-color="warning"]:hover .hex-inner { background: #1c1401; }
+    .hex-outer[data-color="warning"]:hover .hex-icon { color: var(--warning); text-shadow: 0 0 15px var(--warning); }
+    .hex-outer[data-color="success"]:hover { background: var(--success); box-shadow: 0 0 25px rgba(0,255,65,0.4); }
+    .hex-outer[data-color="success"]:hover .hex-inner { background: #011c05; }
+    .hex-outer[data-color="success"]:hover .hex-icon { color: var(--success); text-shadow: 0 0 15px var(--success); }
+
+    /* ==============================
+       WIPE REVEAL
+    ============================== */
+    .wipe-reveal { clip-path: polygon(0 0,0 0,0 100%,0% 100%); transition: clip-path 1.4s cubic-bezier(0.77,0,0.175,1); }
+    .wipe-reveal.is-visible { clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+    section { position: relative; z-index: 10; }
+
+    /* ==============================
+       PROFILE SECTION – ANIMATED RING
+    ============================== */
+    .profile-ring-outer {
+      width: 300px; height: 300px; border-radius: 50%; border: 1px solid rgba(0,240,255,0.15); position: relative;
+      display: flex; align-items: center; justify-content: center; background: var(--panel);
+    }
+    .profile-ring-1 { position: absolute; inset: 20px; border: 1px dashed rgba(0,240,255,0.2); border-radius: 50%; animation: spin 40s linear infinite; }
+    .profile-ring-2 { position: absolute; inset: 40px; border: 1px dashed rgba(0,240,255,0.1); border-radius: 50%; animation: spin 25s linear infinite reverse; }
+    .profile-ring-3 {
+      position: absolute; inset: 8px; border-radius: 50%; border: 2px solid transparent;
+      background: conic-gradient(var(--neon) 0deg, transparent 60deg, transparent 300deg, var(--neon) 360deg) border-box;
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0); -webkit-mask-composite: destination-out; mask-composite: exclude;
+      animation: spin 8s linear infinite;
+    }
+    .profile-ring-dot {
+      position: absolute; width: 10px; height: 10px; background: var(--neon); border-radius: 50%;
+      box-shadow: 0 0 12px var(--neon), 0 0 24px var(--neon); top: 8px; left: 50%; transform-origin: 0 142px; animation: orbitDot 8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes orbitDot { to { transform: rotate(360deg) translateX(-5px); } }
+
+    /* ==============================
+       EXPERIENCE TIMELINE
+    ============================== */
+    .timeline-pulse { position: absolute; left: -7px; top: 4px; width: 14px; height: 14px; border: 1px solid var(--neon); border-radius: 50%; }
+    .timeline-pulse::before { content: ''; position: absolute; inset: 2px; background: var(--neon); border-radius: 50%; animation: pulseDot 2s ease-in-out infinite; }
+    .timeline-pulse::after { content: ''; position: absolute; inset: -4px; border: 1px solid rgba(0,240,255,0.3); border-radius: 50%; animation: pulseDot 2s ease-in-out infinite 0.5s; }
+    @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.3; transform: scale(1.5); } }
+
+    /* ==============================
+       OPS HORIZONTAL SCROLLER
+    ============================== */
+    #ops-container { height: 100vh; overflow: hidden; background: var(--panel); border-top: 1px solid rgba(0,240,255,0.1); border-bottom: 1px solid rgba(0,240,255,0.1); }
+    #ops-track { display: flex; height: 100%; width: 300vw; }
+    .op-panel {
+      width: 100vw; height: 100%; display: flex; flex-direction: column; justify-content: center;
+      padding: 3rem 5rem 3rem 10rem; border-right: 1px solid rgba(0,240,255,0.08); position: relative; overflow: hidden;
+    }
+    .op-bg-num { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Orbitron', sans-serif; font-size: 18rem; font-weight: 900; color: rgba(0,240,255,0.03); user-select: none; pointer-events: none; line-height: 1; }
+    .op-tag { font-size: 11px; font-weight:bold; letter-spacing: 2px; padding: 4px 10px; border: 1px solid; display: inline-block; margin-bottom: 1rem; max-width: max-content; }
+    .op-badge { font-size: 11px; font-weight:bold; border: 1px solid rgba(0,240,255,0.2); padding: 4px 10px; background: rgba(0,0,0,0.3); letter-spacing: 1px; }
+
+    /* ==============================
+       CONTACT / HANDSHAKE
+    ============================== */
+    #handshake-btn {
+      border: 1px solid var(--neon); color: var(--neon); padding: 16px 40px; font-size: 15px; font-weight: bold; text-transform: uppercase;
+      letter-spacing: 3px; background: transparent; font-family: 'Orbitron', sans-serif; cursor: none; position: relative; overflow: hidden; transition: color 0.3s;
+    }
+    #handshake-btn::before { content: ''; position: absolute; inset: 0; background: var(--neon); transform: scaleX(0); transform-origin: left; transition: transform 0.4s cubic-bezier(0.77,0,0.175,1); }
+    #handshake-btn:hover::before { transform: scaleX(1); } #handshake-btn:hover { color: black; } #handshake-btn span { position: relative; z-index: 1; }
+    #handshake-output { width: 100%; background: var(--panel); border: 1px solid rgba(0,240,255,0.2); padding: 24px; font-size: 13px; line-height: 2; color: rgba(0,240,255,0.8); text-align: left; }
+
+    /* ==============================
+       METRIC COUNTER CARDS
+    ============================== */
+    .metric-card {
+      background: var(--panel); border: 1px solid var(--panel-border); padding: 18px; position: relative; overflow: hidden; opacity: 1; transition: border-color 0.3s;
+    }
+    .metric-card::after { content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 2px; background: var(--neon); transition: width 0.6s ease; }
+    .metric-card:hover::after { width: 100%; }
+
+    /* ==============================
+       TICKER ANIMATION
+    ============================== */
+    @keyframes ticker { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+
+    /* ==============================
+       GENERAL & UTILS
+    ============================== */
+    .gsap-fade-up { opacity: 0; transform: translateY(20px); }
+    .data-stream { position: absolute; width: 1px; background: linear-gradient(to bottom, transparent, var(--neon), transparent); opacity: 0; pointer-events: none; animation: streamDown 3s ease-in-out infinite; }
+    @keyframes streamDown { 0% { opacity: 0; top: -20%; } 10% { opacity: 0.6; } 90% { opacity: 0.6; } 100% { opacity: 0; top: 120%; } }
+    .section-tag { font-size: 11px; font-weight:bold; letter-spacing: 3px; color: var(--alert); border-bottom: 1px solid rgba(255,0,60,0.3); padding-bottom: 6px; display: inline-block; margin-bottom: 16px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .status-dot.live { background: var(--alert); animation: pulseDot 1s infinite; }
+    .status-dot.active { background: var(--success); animation: pulseDot 1.5s infinite; }
+    #nav-dots { position: fixed; right: 20px; top: 50%; transform: translateY(-50%); z-index: 9000; display: flex; flex-direction: column; gap: 12px; }
+    .nav-dot { width: 8px; height: 8px; border: 1px solid rgba(0,240,255,0.4); border-radius: 50%; cursor: none; transition: all 0.3s; }
+    .nav-dot.active { background: var(--neon); box-shadow: 0 0 10px var(--neon); }
+    .nav-dot:hover { border-color: var(--neon); background: rgba(0,240,255,0.3); }
+    .typing-cursor::after { content: '_'; animation: blinkCursor 1s step-end infinite; }
+    @keyframes blinkCursor { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+    .corner-tl,.corner-br { position: absolute; width: 12px; height: 12px; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+    .corner-tl { top: 0; left: 0; border-top: 2px solid var(--neon); border-left: 2px solid var(--neon); }
+    .corner-br { bottom: 0; right: 0; border-bottom: 2px solid var(--neon); border-right: 2px solid var(--neon); }
+    .soc-panel:hover .corner-tl, .soc-panel:hover .corner-br { opacity: 1; }
+    a.link-tag { font-size: 11px; font-weight:bold; color: var(--neon); border-bottom: 1px solid rgba(0,240,255,0.3); text-decoration: none; letter-spacing: 1px; transition: border-color 0.2s, color 0.2s; }
+    a.link-tag:hover { color: white; border-color: white; }
+    .terminal-line { margin-bottom: 6px; font-size: 12px; }
+    .terminal-line span { opacity: 0; }
+    .terminal-blinker { display: inline-block; width: 6px; height: 13px; background: var(--success); vertical-align: middle; animation: blinkCursor 0.8s step-end infinite; }
+
+    #scroll-indicator { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9000; opacity: 0; transition: opacity 0.5s; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    #scroll-indicator.visible { opacity: 1; }
+    .scroll-chevron { width: 12px; height: 12px; border-right: 2px solid var(--neon); border-bottom: 2px solid var(--neon); transform: rotate(45deg); animation: chevronBounce 1.5s ease-in-out infinite; }
+    .scroll-chevron:nth-child(2) { animation-delay: 0.2s; margin-top: -6px; }
+    .scroll-chevron:nth-child(3) { animation-delay: 0.4s; margin-top: -6px; }
+    @keyframes chevronBounce { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+    /* tailwind utilities */
+    .flex { display: flex; } .flex-col { flex-direction: column; } .items-center { align-items: center; } .items-end { align-items: flex-end; } .justify-center { justify-content: center; } .justify-between { justify-content: space-between; } .flex-1 { flex: 1; } .relative { position: relative; } .absolute { position: absolute; } .hidden { display: none; } .text-center { text-align: center; } .text-white { color: white; } .uppercase { text-transform: uppercase; } .grid { display: grid; } .gap-4 { gap: 16px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .w-full { width: 100%; } .max-w-7xl { max-width: 80rem; } .max-w-6xl { max-width: 72rem; } .max-w-4xl { max-width: 56rem; } .max-w-2xl { max-width: 42rem; } .mx-auto { margin-left: auto; margin-right: auto; } .overflow-hidden { overflow: hidden; } .select-none { user-select: none; } .font-black { font-weight: 900; } .font-bold { font-weight: 700; } .min-h-screen { min-height: 100vh; } .animate-pulse { animation: pulse 2s ease-in-out infinite; } @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} } .animate-ping { animation: ping 1.2s ease-out infinite; } @keyframes ping { 0%{transform:translate(-50%,-50%) scale(1);opacity:1} 100%{transform:translate(-50%,-50%) scale(2.5);opacity:0} }
+  </style>
+</head>
+<body>
+
+  <div id="boot-screen">
+    <div id="boot-terminal"></div>
+    <div id="boot-bar-track"><div id="boot-bar-fill"></div></div>
+  </div>
+
+  <canvas id="cursor-trail-canvas"></canvas>
+  <div id="cursor-outer">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="20" r="18" stroke="rgba(0,240,255,0.3)" stroke-width="0.5" stroke-dasharray="4 4"/>
+      <path d="M2 8 L2 2 L8 2" stroke="#00f0ff" stroke-width="1.2" fill="none"/>
+      <path d="M32 2 L38 2 L38 8" stroke="#00f0ff" stroke-width="1.2" fill="none"/>
+      <path d="M2 32 L2 38 L8 38" stroke="#00f0ff" stroke-width="1.2" fill="none"/>
+      <path d="M38 32 L38 38 L32 38" stroke="#00f0ff" stroke-width="1.2" fill="none"/>
+      <line x1="20" y1="14" x2="20" y2="26" stroke="#00f0ff" stroke-width="0.8" opacity="0.5"/>
+      <line x1="14" y1="20" x2="26" y2="20" stroke="#00f0ff" stroke-width="0.8" opacity="0.5"/>
+    </svg>
+  </div>
+  <div id="cursor-dot"></div>
+  <div id="cursor-coords">X:000 Y:000</div>
+
+  <div id="progress-bar"></div>
+
+  <div id="nav-dots">
+    <div class="nav-dot active" data-section="hero"></div>
+    <div class="nav-dot" data-section="profile"></div>
+    <div class="nav-dot" data-section="artifacts"></div>
+    <div class="nav-dot" data-section="experience"></div>
+    <div class="nav-dot" data-section="ops-container"></div>
+    <div class="nav-dot" data-section="contact"></div>
+  </div>
+
+  <div id="scroll-indicator">
+    <div class="scroll-chevron"></div>
+    <div class="scroll-chevron"></div>
+    <div class="scroll-chevron"></div>
+  </div>
+
+  <div class="cyber-grid"></div>
+  <div class="crt-overlay"></div>
+
+  <div id="main-content">
+
+    <section id="hero" style="width: 100%; padding: 100px 4vw 40px 4vw; display: block;">
+      <div style="max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px;">
+
+        <div style="grid-column:1/-1;" class="flex justify-between items-end header-anim" style="opacity:0; transform: translateY(20px);">
+          <div>
+            <h1 class="display-font text-white uppercase" style="font-size:clamp(1.5rem,3vw,2.5rem);font-weight:900;letter-spacing:4px;">SOC_OVERVIEW</h1>
+            <div style="font-size:12px;color:rgba(0,240,255,0.6);letter-spacing:3px;margin-top:6px; font-weight:bold;">ALL SYSTEMS NOMINAL // DJSCE NODE // <span class="status-dot live"></span> MONITORING</div>
+          </div>
+          
+          <div class="flex flex-col items-end">
+            <div style="font-size:12px;font-weight:bold;color:var(--alert);border:1px solid rgba(255,0,60,0.3);padding:6px 12px;background:rgba(255,0,60,0.08);letter-spacing:2px; display:flex; gap: 8px; align-items:center;" class="animate-pulse">
+              <span>◈ LIVE</span>
+              <span id="soc-clock" style="font-family:'Orbitron', sans-serif;">00:00:00</span>
+            </div>
+            <div style="font-size:9px; color:rgba(0,240,255,0.5); font-weight:bold; letter-spacing: 2px; margin-top:6px;">
+                SYS.UPTIME: <span id="soc-uptime">00:00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="soc-panel panel-anim flex flex-col" style="grid-column:span 4; position:relative;">
+          <div class="panel-scan"></div>
+          <div class="corner-tl"></div><div class="corner-br"></div>
+          <div class="soc-panel-header"><span>GLOBAL_SCAN</span><span>⟳ ACTIVE</span></div>
+          <div class="flex-1 flex items-center justify-center" style="padding:24px;">
+            <div class="radar-circle" style="max-width:260px;aspect-ratio:1;">
+              <div class="radar-ring" style="width:25%;height:25%;"></div>
+              <div class="radar-ring" style="width:50%;height:50%;"></div>
+              <div class="radar-ring" style="width:75%;height:75%;"></div>
+              <div class="radar-grid"></div>
+              <div class="radar-sweep"></div>
+              <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(0,240,255,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,240,255,0.05) 1px,transparent 1px);background-size:100% 50%,50% 100%;border-radius:50%;"></div>
+              <div class="radar-dot alert" style="top:30%;left:62%;"></div>
+              <div class="radar-dot warn" style="top:68%;left:38%;"></div>
+              <div class="radar-dot ok" style="top:45%;left:55%;"></div>
+              <div class="radar-dot alert animate-ping" style="top:55%;left:25%;width:10px;height:10px;"></div>
+            </div>
+          </div>
+          <a href="#artifacts" class="link-tag absolute" style="bottom:16px;right:16px;">View Modules ↗</a>
+        </div>
+
+        <div class="soc-panel panel-anim flex flex-col" style="grid-column:span 4;position:relative;">
+          <div class="panel-scan" style="animation-delay:1s;"></div>
+          <div class="corner-tl"></div><div class="corner-br"></div>
+          <div class="soc-panel-header"><span>SYS.OPERATOR</span><span>ID: 0x9A4</span></div>
+          <div class="flex-1 flex flex-col items-center justify-center text-center" style="padding:24px;">
+            <div style="width:90px;height:90px;border:1px solid rgba(0,240,255,0.3);border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,240,255,0.05);margin-bottom:20px;position:relative;">
+              <i class="fa-solid fa-user-astronaut" style="font-size:2.5rem;color:rgba(0,240,255,0.7);"></i>
+              <div style="position:absolute;inset:-4px;border:1px dashed rgba(0,240,255,0.15);border-radius:50%;animation:spin 30s linear infinite;"></div>
+            </div>
+            <h2 class="glitch display-font text-white" id="operator-name" data-text="MRUNAL_SHAH" style="font-size:clamp(1.6rem,2.5vw,2.2rem);font-weight:900;margin-bottom:10px; min-height: 35px;">MRUNAL_SHAH</h2>
+            <div style="font-size:11px;font-weight:bold;letter-spacing:3px;color:rgba(0,240,255,0.8);border:1px solid rgba(0,240,255,0.3);padding:4px 14px;background:rgba(0,240,255,0.08);margin-bottom:16px;">DFIR SPECIALIST</div>
+            <p style="font-size:12px;color:rgba(0,240,255,0.6);max-width:240px;line-height:1.8;">B.Tech Cybersecurity @ DJSCE. Specializing in digital forensics, memory analysis &amp; network intelligence.</p>
+          </div>
+          <a href="#profile" class="link-tag absolute" style="bottom:16px;right:16px;">Decrypt Profile ↗</a>
+        </div>
+
+        <div class="soc-panel panel-anim flex flex-col" style="grid-column:span 4;position:relative;">
+          <div class="corner-tl"></div><div class="corner-br"></div>
+          <div class="soc-panel-header"><span>SYS.FEED</span><span>◎</span></div>
+          <div class="flex-1 flex flex-col justify-end" style="padding:20px;gap:8px;" id="live-feed"></div>
+          <div style="padding:10px 20px;border-top:1px solid var(--neon-dim);font-size:11px;color:rgba(0,240,255,0.4);">
+            <span class="terminal-blinker"></span>
+          </div>
+          <a href="#ops-container" class="link-tag absolute" style="bottom:16px;right:16px;">Active Ops ↗</a>
+        </div>
+
+        <div class="metric-card panel-anim" style="grid-column:span 3;">
+          <div style="font-size:11px;font-weight:bold;color:rgba(0,240,255,0.6);letter-spacing:2px;margin-bottom:6px;">SYS.INTEGRITY</div>
+          <div class="display-font text-white counter" data-val="9.4" data-float="1" style="font-size:2.5rem;font-weight:900;">0.0</div>
+          <div style="font-size:11px;color:rgba(0,240,255,0.5);margin-top:6px;font-weight:bold;">CGPA METRIC</div>
+        </div>
+
+        <div class="metric-card panel-anim" style="grid-column:span 3;">
+          <div style="font-size:11px;font-weight:bold;color:rgba(0,240,255,0.6);letter-spacing:2px;margin-bottom:6px;">GATE CSE '26</div>
+          <div class="display-font text-white counter" data-val="15937" style="font-size:2.5rem;font-weight:900;">0</div>
+          <div style="font-size:11px;color:rgba(0,240,255,0.5);margin-top:6px;font-weight:bold;">AIR RANKING</div>
+        </div>
+
+        <div class="metric-card panel-anim" style="grid-column:span 3;">
+          <div style="font-size:11px;font-weight:bold;color:rgba(0,240,255,0.6);letter-spacing:2px;margin-bottom:6px;">OPERATIONS</div>
+          <div class="display-font counter" data-val="3" style="font-size:2.5rem;font-weight:900;color:var(--warning);">0</div>
+          <div style="font-size:11px;color:var(--warning);margin-top:6px;opacity:0.8;font-weight:bold;">ACTIVE DEPLOYMENTS</div>
+        </div>
+
+        <div class="metric-card panel-anim" style="grid-column:span 3;border-color:rgba(0,255,65,0.3);cursor:none;">
+          <a href="#contact" style="display:flex;flex-direction:column;justify-content:center;height:100%;text-decoration:none;" class="contact-metric-link">
+            <div style="font-size:11px;font-weight:bold;color:var(--success);letter-spacing:2px;margin-bottom:6px;">COMMS</div>
+            <div class="display-font" style="font-size:1.5rem;font-weight:900;color:var(--success);">INITIATE</div>
+            <div style="font-size:11px;font-weight:bold;color:rgba(0,255,65,0.6);margin-top:6px;letter-spacing:1px;">HANDSHAKE PROTOCOL</div>
+          </a>
+        </div>
+
+        <div class="soc-panel panel-anim flex flex-col" style="grid-column:span 12; position:relative; margin-top:4px;">
+            <div class="corner-tl"></div><div class="corner-br"></div>
+            <div class="soc-panel-header"><span>THREAT_INTEL // CTF_LOG</span><span style="color:var(--alert);" class="animate-pulse">● LIVE INTERCEPTS</span></div>
+            <div style="padding:16px 20px; display:flex; gap:20px; font-size:14px; color:rgba(0,240,255,0.8); align-items:center; overflow:hidden;">
+              <div style="color:var(--warning); font-weight:bold; font-family:'Orbitron', sans-serif;">[!] ACHIEVEMENTS:</div>
+              <div class="ticker-wrap" style="flex:1; overflow:hidden; white-space:nowrap; position:relative; font-weight:bold;">
+                  <div class="ticker" style="display:inline-block; animation: ticker 25s linear infinite;">
+                      >> EXCELLED AT PICOCTF &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; // &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; >> COMPROMISED VJTI CTF &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; // &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; >> BREACHED KJSSE CTF 3.0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; // &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; >> SECURED GATE CSE 2026 - AIR 15937 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; // &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; >> CURRENTLY LEADING AS SECRETARY - DJS ISACA
+                  </div>
+              </div>
+            </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="profile" style="padding:10rem 5rem;">
+      <div class="max-w-6xl mx-auto grid" style="grid-template-columns:1fr 1fr;gap:6rem;">
+        <div class="flex flex-col justify-center">
+          <div class="section-tag">SYS.LOC: /HOME/OPERATOR_PROFILE</div>
+          <div class="wipe-reveal">
+            <h2 class="display-font text-white uppercase" style="font-size:clamp(2.5rem,4vw,4rem);font-weight:900;margin-bottom:28px;line-height:1.1;">Threat <span style="color:var(--neon);">Intelligence</span></h2>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:24px;font-size:15px;color:rgba(0,240,255,0.7);line-height:2;">
+            <p class="gsap-fade-up">> Executing operational parameters at <span class="text-white" style="font-weight:700;">Dwarkadas J. Sanghvi College of Engineering</span>. Pursuing B.Tech in Computer Science &amp; Engineering (Cybersecurity).</p>
+            <p class="gsap-fade-up">> Currently leading as <span class="text-white" style="font-weight:700;">Secretary for DJS ISACA</span> — managing teams, hosting national-level CTFs and hackathons.</p>
+            <p class="gsap-fade-up">> DFIR focused: digital forensics, memory analysis, malware triage, and network packet intelligence.</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-center">
+          <div class="profile-ring-outer wipe-reveal">
+            <div class="profile-ring-1"></div>
+            <div class="profile-ring-2"></div>
+            <div class="profile-ring-dot"></div>
+            <div style="text-align:center;position:relative;z-index:2;">
+              <div class="display-font" style="font-size:4rem;font-weight:900;color:var(--neon);">DFIR</div>
+              <div style="font-size:12px;font-weight:bold;letter-spacing:4px;color:rgba(0,240,255,0.5);margin-top:8px;">SPECIALIZATION</div>
+              <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <div style="font-size:10px;font-weight:bold;border:1px solid rgba(0,240,255,0.3);padding:4px 8px;color:rgba(0,240,255,0.6);">FORENSICS</div>
+                <div style="font-size:10px;font-weight:bold;border:1px solid rgba(0,240,255,0.3);padding:4px 8px;color:rgba(0,240,255,0.6);">MALWARE</div>
+                <div style="font-size:10px;font-weight:bold;border:1px solid rgba(0,240,255,0.3);padding:4px 8px;color:rgba(0,240,255,0.6);">OSINT</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="artifacts" style="padding:10rem 5rem;background:rgba(2,7,13,0.85);border-top:1px solid rgba(0,240,255,0.1);border-bottom:1px solid rgba(0,240,255,0.1);">
+      <div class="max-w-6xl mx-auto text-center" style="margin-bottom:5rem;">
+          <div class="section-tag">SYS.LOC: /VAR/CAPABILITIES</div>
+          <div class="wipe-reveal" style="display:inline-block;">
+            <h2 class="display-font text-white uppercase" style="font-size:clamp(2.5rem,4vw,4rem);font-weight:900;">System <span style="color:var(--neon);">Modules</span></h2>
+          </div>
+          <div style="font-size:12px;font-weight:bold;color:rgba(0,240,255,0.4);letter-spacing:3px;margin-top:12px;">[ HOVER MODULES FOR 3D DECRYPTION & NETWORK LINK ]</div>
+      </div>
+
+      <div class="hex-cluster-container">
+        <svg class="network-canvas" xmlns="http://www.w3.org/2000/svg">
+          <line x1="20%" y1="20%" x2="50%" y2="50%" stroke="rgba(0,240,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+          <line x1="80%" y1="20%" x2="50%" y2="50%" stroke="rgba(0,240,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+          <line x1="20%" y1="80%" x2="50%" y2="50%" stroke="rgba(0,240,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+          <line x1="80%" y1="80%" x2="50%" y2="50%" stroke="rgba(0,240,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+          <line x1="30%" y1="50%" x2="70%" y2="50%" stroke="rgba(0,240,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+        </svg>
+
+        <div class="hex-cluster select-none" id="hex-grid">
+
+          <div class="hex-item"><div class="hex-outer interactive-link"><div class="hex-inner">
+            <i class="fa-brands fa-python hex-icon"></i><span class="hex-label">PYTHON</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link"><div class="hex-inner">
+            <i class="fa-solid fa-c hex-icon"></i><span class="hex-label">C LANG</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="alert"><div class="hex-inner">
+            <i class="fa-brands fa-linux hex-icon"></i><span class="hex-label">KALI</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="alert"><div class="hex-inner">
+            <i class="fa-solid fa-user-secret hex-icon"></i><span class="hex-label">ETHICAL<br>HACK</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="warning"><div class="hex-inner">
+            <i class="fa-solid fa-globe hex-icon"></i><span class="hex-label">OSINT</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="success"><div class="hex-inner">
+            <i class="fa-solid fa-magnifying-glass hex-icon"></i><span class="hex-label">AUTOPSY</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="success"><div class="hex-inner">
+            <i class="fa-solid fa-network-wired hex-icon"></i><span class="hex-label">WIRESHARK</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="success"><div class="hex-inner">
+            <i class="fa-solid fa-hard-drive hex-icon"></i><span class="hex-label">FTK IMAGER</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="success"><div class="hex-inner">
+            <i class="fa-solid fa-memory hex-icon"></i><span class="hex-label">VOLATILITY</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link"><div class="hex-inner">
+            <i class="fa-brands fa-html5 hex-icon"></i><span class="hex-label">HTML5</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link"><div class="hex-inner">
+            <i class="fa-brands fa-css3-alt hex-icon"></i><span class="hex-label">CSS3</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link"><div class="hex-inner">
+            <i class="fa-brands fa-js hex-icon"></i><span class="hex-label">JAVASCRIPT</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="warning"><div class="hex-inner">
+            <i class="fa-brands fa-github hex-icon"></i><span class="hex-label">GITHUB</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="warning"><div class="hex-inner">
+            <i class="fa-solid fa-play hex-icon" style="transform:rotate(-90deg);"></i><span class="hex-label">VERCEL</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="warning"><div class="hex-inner">
+            <i class="fa-solid fa-database hex-icon"></i><span class="hex-label">MYSQL</span>
+          </div></div></div>
+
+          <div class="hex-item"><div class="hex-outer interactive-link" data-color="warning"><div class="hex-inner">
+            <i class="fa-solid fa-cube hex-icon"></i><span class="hex-label">AUTOCAD</span>
+          </div></div></div>
+
+        </div>
+      </div>
+    </section>
+
+    <section id="experience" style="padding:10rem 5rem;">
+      <div class="max-w-4xl mx-auto">
+        <div class="section-tag">SYS.LOC: /VAR/LOG/DEPLOYMENTS</div>
+        <div class="wipe-reveal" style="margin-bottom:5rem;">
+          <h2 class="display-font text-white uppercase" style="font-size:clamp(2.5rem,4vw,4rem);font-weight:900;">Operational <span style="color:var(--neon);">History</span></h2>
+        </div>
+
+        <div style="position:relative;padding-left:3rem;display:flex;flex-direction:column;gap:4rem;">
+          <div id="timeline-line" style="position:absolute;top:0;bottom:0;left:0;width:2px;background:rgba(0,240,255,0.2);transform-origin:top;transform:scaleY(0);"></div>
+
+          <div class="timeline-node" style="position:relative;opacity:0;transform:translateX(32px);">
+            <div class="timeline-pulse"></div>
+            <div style="font-size:11px;font-weight:bold;letter-spacing:2px;border:1px solid rgba(0,240,255,0.5);padding:4px 10px;display:inline-block;background:rgba(0,240,255,0.08);color:rgba(0,240,255,0.9);margin-bottom:12px;">JUN 2025 — JUL 2025</div>
+            <h3 class="display-font text-white uppercase" style="font-size:1.8rem;font-weight:900;margin-bottom:6px;">Cybersecurity Intern</h3>
+            <h4 style="font-size:13px;color:rgba(0,240,255,0.6);margin-bottom:12px;letter-spacing:1px;font-weight:bold;">Grant Thornton Bharat | Mumbai</h4>
+            <p style="font-size:14px;color:rgba(0,240,255,0.6);max-width:600px;line-height:1.9;">Hands-on training in controlled lab environments for cybersecurity and digital forensic skills. Shadowed analysts and operated Kali Linux, Wireshark, Autopsy, FTK Imager, and Volatility.</p>
+          </div>
+
+          <div class="timeline-node" style="position:relative;opacity:0;transform:translateX(32px);">
+            <div class="timeline-pulse" style="opacity:0.4;"></div>
+            <div style="font-size:11px;font-weight:bold;letter-spacing:2px;border:1px solid rgba(0,240,255,0.2);padding:4px 10px;display:inline-block;color:rgba(0,240,255,0.4);margin-bottom:12px;">AUG 2024</div>
+            <h3 class="display-font" style="font-size:1.8rem;font-weight:900;margin-bottom:6px;color:rgba(255,255,255,0.5);">Fundraising Intern</h3>
+            <h4 style="font-size:13px;color:rgba(0,240,255,0.4);margin-bottom:12px;letter-spacing:1px;font-weight:bold;">Pledge a Smile Foundation | Mumbai</h4>
+            <p style="font-size:14px;color:rgba(0,240,255,0.4);max-width:600px;line-height:1.9;">Developed social media strategies to promote crowdfunding efforts, expanding reach and impact of the foundation's social work programs.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="ops-container" style="position:relative;">
+      <div style="position:absolute;top:2rem;left:2rem;z-index:20;font-size:12px;font-weight:900;letter-spacing:4px;color:rgba(255,0,60,0.8);font-family:'Orbitron',sans-serif;">DECLASSIFIED_CASES [ ]</div>
+      <div style="position:absolute;top:50%;right:2rem;z-index:20;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0.5;" id="ops-hint">
+        <div style="font-size:10px;font-weight:bold;letter-spacing:3px;color:var(--neon);writing-mode:vertical-rl;">SCROLL</div>
+        <div style="width:2px;height:40px;background:linear-gradient(to bottom,var(--neon),transparent);"></div>
+      </div>
+
+      <div id="ops-track">
+        <div class="op-panel">
+          <div class="op-bg-num">01</div>
+          <div class="op-tag" style="color:var(--warning);border-color:rgba(255,176,0,0.5);background:rgba(255,176,0,0.08);">DATE: FEB 2026</div>
+          <h3 class="display-font text-white uppercase" style="font-size:clamp(3rem,6vw,5.5rem);font-weight:900;margin-bottom:1.5rem;line-height:1;">V.A.D. Anomaly</h3>
+          <p style="font-size:clamp(0.9rem,1.4vw,1.1rem);max-width:600px;color:rgba(0,240,255,0.7);line-height:2;">
+            Automated memory forensic pipeline using Volatility3 and regression models. Increases fileless malicious VAD injection detection accuracy by 35%. Reduces manual memory dump analysis time by over 90% via JSON reporting.
+          </p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2.5rem;">
+            <span class="op-badge" style="color:var(--warning);">MEMORY FORENSICS</span>
+            <span class="op-badge" style="color:var(--warning);">VOLATILITY3</span>
+            <span class="op-badge" style="color:var(--warning);">ML/REGRESSION</span>
+          </div>
+        </div>
+
+        <div class="op-panel">
+          <div class="op-bg-num">02</div>
+          <div class="op-tag" style="color:var(--neon);border-color:rgba(0,240,255,0.5);background:rgba(0,240,255,0.08);">DATE: AUG 2025</div>
+          <h3 class="display-font text-white uppercase" style="font-size:clamp(3rem,6vw,5.5rem);font-weight:900;margin-bottom:1.5rem;line-height:1;">Geo Hunter</h3>
+          <p style="font-size:clamp(0.9rem,1.4vw,1.1rem);max-width:600px;color:rgba(0,240,255,0.7);line-height:2;">
+            Forensic utility designed to trace, analyze and map IP addresses for network-based investigations and threat intelligence gathering. Engineered data tracking workflows to identify geographical origins of network artifacts.
+          </p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2.5rem;">
+            <span class="op-badge" style="color:rgba(0,240,255,0.8);">OSINT</span>
+            <span class="op-badge" style="color:rgba(0,240,255,0.8);">NETWORKING</span>
+            <span class="op-badge" style="color:rgba(0,240,255,0.8);">PYTHON</span>
+          </div>
+        </div>
+
+        <div class="op-panel">
+          <div class="op-bg-num">03</div>
+          <div class="op-tag" style="color:var(--success);border-color:rgba(0,255,65,0.5);background:rgba(0,255,65,0.08);">DATE: JAN 2025</div>
+          <h3 class="display-font text-white uppercase" style="font-size:clamp(3rem,6vw,5.5rem);font-weight:900;margin-bottom:1.5rem;line-height:1;">CypherChat</h3>
+          <p style="font-size:clamp(0.9rem,1.4vw,1.1rem);max-width:600px;color:rgba(0,240,255,0.7);line-height:2;">
+            Decentralized messaging application built on blockchain — reducing metadata leakage. Implements forensic features including geo-fencing, custom hashing (vm_bak), and burn-on-read for enhanced operational security.
+          </p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2.5rem;">
+            <span class="op-badge" style="color:var(--success);">BLOCKCHAIN</span>
+            <span class="op-badge" style="color:var(--success);">SMART CONTRACTS</span>
+            <span class="op-badge" style="color:var(--success);">CRYPTOGRAPHY</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="contact" style="padding:10rem 2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+      <div style="text-align:center;width:100%;max-width:700px;">
+        <div class="section-tag">/DEV/NULL</div>
+        <div class="wipe-reveal" style="margin-bottom:2rem;">
+          <h2 class="glitch display-font text-white" data-text="TRANSMIT_SIGNAL" style="font-size:clamp(2.5rem,5vw,4rem);font-weight:900;">TRANSMIT_SIGNAL</h2>
+        </div>
+        <p class="gsap-fade-up" style="font-size:13px;font-weight:bold;color:rgba(0,240,255,0.5);margin-bottom:4rem;letter-spacing:3px;">OPEN TO INTELLIGENCE SHARING · DFIR COLLABORATION · SECURITY OPERATIONS</p>
+
+        <div id="handshake-container" style="min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;" class="gsap-fade-up">
+          <button id="handshake-btn" class="interactive-link"><span>INITIATE HANDSHAKE</span></button>
+          <div id="handshake-output" class="hidden"></div>
+        </div>
+      </div>
+    </section>
+
+  </div><script>
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ============================================================
+    // CLOCK & UPTIME LOGIC
+    // ============================================================
+    function updateClock() {
+        const now = new Date();
+        const timeString = now.toLocaleTimeString('en-US', { hour12: false, timeZone: 'Asia/Kolkata' });
+        document.getElementById('soc-clock').textContent = timeString + " IST";
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    let uptimeSeconds = 0;
+    setInterval(() => {
+        uptimeSeconds++;
+        const h = String(Math.floor(uptimeSeconds / 3600)).padStart(2, '0');
+        const m = String(Math.floor((uptimeSeconds % 3600) / 60)).padStart(2, '0');
+        const s = String(uptimeSeconds % 60).padStart(2, '0');
+        document.getElementById('soc-uptime').textContent = `${h}:${m}:${s}`;
+    }, 1000);
+
+    // ============================================================
+    // CRYPTO TEXT SCRAMBLE FUNCTION
+    // ============================================================
+    function scrambleText(element, finalString, duration) {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+-=';
+        let iterations = 0;
+        const maxIterations = duration / 30; // 30ms interval
+        
+        const interval = setInterval(() => {
+            element.innerText = finalString.split('').map((char, index) => {
+                if (index < iterations / (maxIterations / finalString.length)) {
+                    return finalString[index];
+                }
+                return chars[Math.floor(Math.random() * chars.length)];
+            }).join('');
+            
+            iterations++;
+            if (iterations >= maxIterations) {
+                clearInterval(interval);
+                element.innerText = finalString; 
+            }
+        }, 30);
+    }
+
+    // ============================================================
+    // CURSOR TRAIL — CANVAS
+    // ============================================================
+    const trailCanvas = document.getElementById('cursor-trail-canvas');
+    const ctx = trailCanvas.getContext('2d');
+    trailCanvas.width = window.innerWidth;
+    trailCanvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      trailCanvas.width = window.innerWidth;
+      trailCanvas.height = window.innerHeight;
+    });
+
+    const trailPoints = [];
+    let mouseX = -200, mouseY = -200;
+    const MAX_TRAIL = 28;
+
+    function drawTrail() {
+      ctx.clearRect(0,0,trailCanvas.width,trailCanvas.height);
+      if (trailPoints.length < 2) { requestAnimationFrame(drawTrail); return; }
+      for (let i = 1; i < trailPoints.length; i++) {
+        const t = i / trailPoints.length;
+        const alpha = t * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(trailPoints[i-1].x, trailPoints[i-1].y);
+        ctx.lineTo(trailPoints[i].x, trailPoints[i].y);
+        ctx.strokeStyle = `rgba(0,240,255,${alpha})`;
+        ctx.lineWidth = t * 2.5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        if (i % 4 === 0) {
+          ctx.beginPath();
+          ctx.arc(trailPoints[i].x, trailPoints[i].y, t * 2, 0, Math.PI*2);
+          ctx.fillStyle = `rgba(0,240,255,${alpha * 0.6})`;
+          ctx.fill();
+        }
+      }
+      requestAnimationFrame(drawTrail);
+    }
+    requestAnimationFrame(drawTrail);
+
+    // ============================================================
+    // CURSOR MOVEMENT
+    // ============================================================
+    const cursorOuter = document.getElementById('cursor-outer');
+    const cursorDot   = document.getElementById('cursor-dot');
+    const cursorCoords = document.getElementById('cursor-coords');
+    let outerX = 0, outerY = 0;
+
+    document.addEventListener('mousemove', e => {
+      mouseX = e.clientX; mouseY = e.clientY;
+      cursorDot.style.left = `${mouseX}px`; cursorDot.style.top  = `${mouseY}px`;
+      cursorCoords.textContent = `X:${String(mouseX).padStart(4,'0')} Y:${String(mouseY).padStart(4,'0')}`;
+      trailPoints.push({ x: mouseX, y: mouseY });
+      if (trailPoints.length > MAX_TRAIL) trailPoints.shift();
+    });
+
+    function animateOuter() {
+      outerX += (mouseX - outerX) * 0.12; outerY += (mouseY - outerY) * 0.12;
+      cursorOuter.style.left = `${outerX}px`; cursorOuter.style.top  = `${outerY}px`;
+      requestAnimationFrame(animateOuter);
+    }
+    animateOuter();
+
+    document.addEventListener('mousedown', e => {
+      const r = document.createElement('div');
+      r.className = 'cursor-ripple';
+      r.style.left = `${e.clientX}px`; r.style.top  = `${e.clientY}px`;
+      document.body.appendChild(r);
+      setTimeout(() => r.remove(), 900);
+
+      const colors = ['var(--neon)', 'var(--alert)', 'var(--success)'];
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const dist  = 20 + Math.random() * 20;
+        const p = document.createElement('div');
+        p.className = 'cursor-ripple-2';
+        p.style.left   = `${e.clientX}px`; p.style.top    = `${e.clientY}px`;
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty('--px', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--py', `${Math.sin(angle) * dist}px`);
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 700);
+      }
+
+      const hex = document.createElement('div');
+      hex.className = 'cursor-hex';
+      hex.textContent = ['⬡','◈','◉','⟁','◆'][Math.floor(Math.random()*5)];
+      hex.style.left = `${e.clientX}px`; hex.style.top  = `${e.clientY}px`;
+      document.body.appendChild(hex);
+      setTimeout(() => hex.remove(), 600);
+    });
+
+    function bindHovers() {
+      document.querySelectorAll('.interactive-link, button, a, .nav-dot, .hex-item').forEach(el => {
+        el.addEventListener('mouseenter', () => document.body.classList.add('hovering'));
+        el.addEventListener('mouseleave', () => document.body.classList.remove('hovering'));
+      });
+    }
+    bindHovers();
+
+    // ============================================================
+    // NAV DOTS & PROGRESS
+    // ============================================================
+    gsap.to('#progress-bar', { width: '100%', ease: 'none', scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: 0.1 } });
+
+    const sections = ['hero','profile','artifacts','experience','ops-container','contact'];
+    const dots = document.querySelectorAll('.nav-dot');
+    dots.forEach((dot, i) => {
+      dot.addEventListener('click', () => { document.getElementById(sections[i]).scrollIntoView({ behavior: 'smooth' }); });
+      ScrollTrigger.create({
+        trigger: `#${sections[i]}`, start: 'top 60%', end: 'bottom 40%',
+        onEnter:      () => { dots.forEach(d => d.classList.remove('active')); dot.classList.add('active'); },
+        onEnterBack:  () => { dots.forEach(d => d.classList.remove('active')); dot.classList.add('active'); }
+      });
+    });
+
+    // ============================================================
+    // LIVE FEED TERMINAL
+    // ============================================================
+    const feedLines = [
+      { text: '> Init script loading...', color: 'rgba(0,240,255,0.6)' },
+      { text: '> Warning: Access attempt blocked.', color: 'var(--warning)' },
+      { text: '> Deploying Geo-Hunter protocol...', color: 'rgba(0,240,255,0.6)' },
+      { text: '> Resolving IP targets... OK', color: 'rgba(0,240,255,0.6)' },
+      { text: '> Memory dump via VAD analyzed.', color: 'rgba(0,240,255,0.6)' },
+      { text: '> Malware signature detected!', color: 'var(--alert)' },
+      { text: '> System secured. Awaiting.', color: 'var(--success)' },
+    ];
+    const feedEl = document.getElementById('live-feed');
+    function populateFeed() {
+      feedLines.forEach((line, i) => {
+        const div = document.createElement('div');
+        div.style.cssText = `font-family:'Space Mono', monospace; color:${line.color}; opacity:0; transform:translateX(-8px); transition:all 0.3s;`;
+        div.textContent = line.text;
+        feedEl.appendChild(div);
+        setTimeout(() => { div.style.opacity = '1'; div.style.transform = 'none'; }, 300 + i * 200);
+      });
+    }
+    populateFeed();
+    setInterval(() => { feedEl.innerHTML = ''; populateFeed(); }, feedLines.length * 250 + 4000);
+
+
+    // ============================================================
+    // DELAYED SCROLL ANIMATION INITIALIZATION (THE FIX)
+    // ============================================================
+    function initScrollTriggers() {
+        // Wipe Reveals
+        document.querySelectorAll('.wipe-reveal').forEach(el => {
+          ScrollTrigger.create({ trigger: el, start: 'top 82%', onEnter: () => el.classList.add('is-visible') });
+        });
+        
+        // Fade Ups
+        gsap.utils.toArray('.gsap-fade-up').forEach(el => {
+          gsap.to(el, { y: 0, opacity: 1, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 85%' } });
+        });
+
+        // Hex boot
+        gsap.set('.hex-item', { opacity:0, scale:0, rotation: -30 });
+        ScrollTrigger.create({
+          trigger: '#artifacts', start: 'top 65%',
+          onEnter: () => {
+            gsap.to('.hex-item', {
+              opacity:1, scale:1, rotation:0,
+              duration:0.8, stagger:{ each:0.08, from:'random' }, ease:'back.out(2.2)'
+            });
+          }
+        });
+
+        // Timeline
+        const expTL = gsap.timeline({ scrollTrigger:{ trigger:'#experience', start:'top 60%' } });
+        expTL.to('#timeline-line', { scaleY:1, duration:1.2, ease:'power2.out' })
+             .to('.timeline-node', { x:0, opacity:1, duration:0.8, stagger:0.35, ease:'back.out(1.2)' }, '-=0.6');
+
+        // HORIZONTAL SCROLL OPS (this was the culprit for the massive space!)
+        const opsTrack = document.getElementById('ops-track');
+        const panels   = gsap.utils.toArray('.op-panel');
+        gsap.to(panels, {
+          xPercent: -100 * (panels.length - 1), ease: 'none',
+          scrollTrigger: {
+            trigger: '#ops-container', pin: true, scrub: 1,
+            snap: 1 / (panels.length - 1),
+            end: () => '+=' + opsTrack.offsetWidth
+          }
+        });
+        
+        ScrollTrigger.refresh();
+    }
+
+
+    // ============================================================
+    // BOOT SEQUENCE & INITIALIZATION
+    // ============================================================
+    const bootTerminal = document.getElementById('boot-terminal');
+    const bootFill = document.getElementById('boot-bar-fill');
+    const bootLines = [
+      "INITIALIZING SECURE KERNEL v4.2.0",
+      "BYPASSING MAINFRAME FIREWALLS...",
+      "DECRYPTING DFIR ASSET POOL...",
+      "ESTABLISHING SECURE TUNNEL...",
+      "LOADING OPERATIVE MODULES...",
+      "IDENTITY VERIFIED: MRUNAL_SHAH",
+      "ACCESS GRANTED ◈"
+    ];
+    
+    // Hard lock scroll strictly to top before render
+    window.scrollTo(0,0);
+    
+    let bootDelay = 0;
+    bootLines.forEach((line, i) => {
+      setTimeout(() => {
+        const el = document.createElement('div');
+        el.className = 'boot-text'; el.textContent = '> ' + line;
+        bootTerminal.appendChild(el);
+        bootFill.style.width = `${((i+1)/bootLines.length)*100}%`;
+      }, bootDelay);
+      bootDelay += 350 + Math.random() * 150;
+    });
+
+    setTimeout(() => {
+      gsap.to('#boot-screen', {
+        yPercent: -100, duration: 1, ease: 'power4.inOut',
+        onComplete: () => {
+          document.getElementById('boot-screen').style.display = 'none';
+          
+          // UNLOCK SCROLL & SNAP TO TOP
+          document.body.style.overflowY = 'auto'; 
+          window.scrollTo(0,0);
+          
+          // Wait a tiny fraction of a second for the browser to recalculate the unlocked height, THEN apply ScrollTriggers
+          setTimeout(() => {
+              initScrollTriggers();
+              playHero();
+              
+              document.getElementById('scroll-indicator').classList.add('visible');
+              setTimeout(() => document.getElementById('scroll-indicator').classList.remove('visible'), 4000);
+          }, 100);
+        }
+      });
+    }, bootDelay + 400);
+
+    // ============================================================
+    // HERO LOAD ANIMATION
+    // ============================================================
+    function playHero() {
+      const tl = gsap.timeline();
+      tl.to('.header-anim', { opacity:1, y:0, duration:0.7, ease:'power2.out' })
+        .from('.panel-anim', { scale:0.85, opacity:0, y:40, duration:0.9, stagger:0.15, ease:'back.out(1.7)' }, '-=0.3');
+
+      // Init Scramble Effect on Name
+      const operatorNameEl = document.getElementById('operator-name');
+      scrambleText(operatorNameEl, "MRUNAL_SHAH", 1800);
+
+      document.querySelectorAll('.counter').forEach(el => {
+        const val = parseFloat(el.dataset.val);
+        const isFloat = el.dataset.float === '1';
+        gsap.to(el, {
+          innerHTML: val, duration: 2.5, ease: 'power1.out', delay: 1.5,
+          snap: { innerHTML: isFloat ? 0.1 : 1 },
+          onUpdate() { if (isFloat) el.innerHTML = Number(this.targets()[0].innerHTML).toFixed(1); }
+        });
+      });
+    }
+
+    // ============================================================
+    // HANDSHAKE TERMINAL
+    // ============================================================
+    const btn  = document.getElementById('handshake-btn');
+    const term = document.getElementById('handshake-output');
+    const lines = [
+      "[*] Generating RSA-4096 keypair... <span style='color:var(--success)'>OK</span>",
+      "[*] Establishing encrypted tunnel... <span style='color:var(--success)'>ESTABLISHED</span>",
+      "[*] Decrypting target coordinates...",
+      "<br><span style='color:rgba(0,240,255,0.5); font-weight:bold;'>// IDENTITY VECTORS UNLOCKED</span>",
+      "<span style='color:white;font-weight:bold;'>→ GITHUB :</span> <a href='https://github.com/MrunalShah28' target='_blank' style='color:var(--neon);font-weight:bold;text-decoration:none;border-bottom:1px solid rgba(0,240,255,0.3);'>github.com/MrunalShah28</a>",
+      "<span style='color:white;font-weight:bold;'>→ LINKEDIN:</span> <a href='https://www.linkedin.com/in/mrunalshah28' target='_blank' style='color:var(--neon);font-weight:bold;text-decoration:none;border-bottom:1px solid rgba(0,240,255,0.3);'>linkedin.com/in/mrunalshah28</a>",
+      "<span style='color:white;font-weight:bold;'>→ EMAIL   :</span> <a href='mailto:mrunal28.work@gmail.com' style='color:var(--neon);font-weight:bold;text-decoration:none;border-bottom:1px solid rgba(0,240,255,0.3);'>mrunal28.work@gmail.com</a>",
+      "<br><span style='color:var(--success);font-weight:bold;'>◈ HANDSHAKE COMPLETE</span>"
+    ];
+    btn.addEventListener('click', () => {
+      btn.style.display = 'none';
+      term.classList.remove('hidden'); term.innerHTML = ''; let d = 0;
+      lines.forEach((line, i) => {
+        setTimeout(() => { term.innerHTML += line + '<br>'; bindHovers(); }, d);
+        d += 380 + (i === 3 ? 200 : 0);
+      });
+    });
+
+    function spawnStream() {
+      const s = document.createElement('div');
+      s.className = 'data-stream';
+      s.style.left = `${Math.random() * 100}vw`; s.style.height = `${60 + Math.random() * 100}px`;
+      s.style.animationDuration = `${2.5 + Math.random() * 3}s`; s.style.animationDelay = `${Math.random() * 2}s`;
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 6000);
+    }
+    setInterval(spawnStream, 800);
+
+  </script>
+</body>
+</html>
